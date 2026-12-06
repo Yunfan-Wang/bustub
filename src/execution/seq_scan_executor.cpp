@@ -12,6 +12,9 @@
 
 #include "execution/executors/seq_scan_executor.h"
 #include "common/macros.h"
+#include "concurrency/transaction_manager.h"
+#include "execution/execution_common.h"
+
 
 namespace bustub {
 
@@ -28,6 +31,7 @@ void SeqScanExecutor::Init() {
   auto table_info = exec_ctx_->GetCatalog()->GetTable(plan_->GetTableOid());
 
   iterator_.emplace(table_info->table_->MakeIterator());
+  exec_ctx_->GetTransaction()->AppendScanPredicate(plan_->GetTableOid(), plan_->filter_predicate_);
 }
 
 /**
@@ -41,15 +45,26 @@ auto SeqScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<
                            size_t batch_size) -> bool {
   tuple_batch->clear();
   rid_batch->clear();
+
+  auto table = exec_ctx_->GetCatalog()->GetTable(plan_->GetTableOid());
+  auto *txn_mgr = exec_ctx_->GetTransactionManager();
+
   // loop through
   while (tuple_batch->size() < batch_size && !iterator_->IsEnd()) {
     auto rid = iterator_->GetRID();
-    auto [meta, tuple] = iterator_->GetTuple();
+    auto [meta, tuple, link] = GetTupleAndUndoLink(txn_mgr, table->table_.get(), rid);
     ++(*iterator_);
 
-    if (meta.is_deleted_) {
+    auto logs = CollectUndoLogs(rid, meta, tuple, link, exec_ctx_->GetTransaction(), txn_mgr);
+    if (!logs.has_value()) {
       continue;
     }
+    auto visible = ReconstructTuple(&table->schema_, tuple, meta, *logs);
+    if (!visible.has_value()) {
+      continue;
+    }
+    tuple = std::move(*visible);
+    tuple.SetRid(rid);
 
     if (plan_->filter_predicate_ != nullptr) {
       auto result = plan_->filter_predicate_->Evaluate(&tuple, GetOutputSchema());

@@ -103,7 +103,39 @@ auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple *right,
  */
 auto ReconstructTuple(const Schema *schema, const Tuple &base_tuple, const TupleMeta &base_meta,
                       const std::vector<UndoLog> &undo_logs) -> std::optional<Tuple> {
-  UNIMPLEMENTED("not implemented");
+  std::vector<Value> values;
+  for (uint32_t i = 0; i < schema->GetColumnCount(); i++) {
+    values.push_back(base_tuple.GetValue(schema, i));
+  }
+
+  bool deleted = base_meta.is_deleted_;
+  for (const auto &log : undo_logs) {
+    deleted = log.is_deleted_;
+    if (deleted) {
+      continue;
+    }
+
+    std::vector<Column> columns;
+    for (uint32_t i = 0; i < schema->GetColumnCount(); i++) {
+      if (log.modified_fields_[i]) {
+        columns.push_back(schema->GetColumn(i));
+      }
+    }
+
+    Schema partial(columns);
+    uint32_t pos = 0;
+    for (uint32_t i = 0; i < schema->GetColumnCount(); i++) {
+      if (log.modified_fields_[i]) {
+        values[i] = log.tuple_.GetValue(&partial, pos++);
+      }
+    }
+  }
+
+  if (deleted) {
+    return std::nullopt;
+  }
+
+  return Tuple(values, schema);
 }
 
 /**
@@ -120,7 +152,21 @@ auto ReconstructTuple(const Schema *schema, const Tuple &base_tuple, const Tuple
  */
 auto CollectUndoLogs(RID rid, const TupleMeta &base_meta, const Tuple &base_tuple, std::optional<UndoLink> undo_link,
                      Transaction *txn, TransactionManager *txn_mgr) -> std::optional<std::vector<UndoLog>> {
-  UNIMPLEMENTED("not implemented");
+  std::vector<UndoLog> logs;
+  if (base_meta.ts_ <= txn->GetReadTs() || base_meta.ts_ == txn->GetTransactionTempTs()) {
+    return logs;
+  }
+
+  while (undo_link.has_value() && undo_link->IsValid()) {
+    auto log = txn_mgr->GetUndoLog(*undo_link);
+    logs.push_back(log);
+
+    if (log.ts_ <= txn->GetReadTs()) {
+      return logs;
+    }
+    undo_link = log.prev_version_;
+  }
+  return std::nullopt;
 }
 
 /**
@@ -136,7 +182,32 @@ auto CollectUndoLogs(RID rid, const TupleMeta &base_meta, const Tuple &base_tupl
  */
 auto GenerateNewUndoLog(const Schema *schema, const Tuple *base_tuple, const Tuple *target_tuple, timestamp_t ts,
                         UndoLink prev_version) -> UndoLog {
-  UNIMPLEMENTED("not implemented");
+  UndoLog log;
+
+  log.is_deleted_ = base_tuple == nullptr;
+  log.ts_ = ts;
+  log.prev_version_ = prev_version;
+
+  log.modified_fields_.resize(schema->GetColumnCount(), false);
+  std::vector<Column> columns;
+  std::vector<Value> values;
+  
+  if (base_tuple != nullptr) {
+    for (uint32_t i = 0; i < schema->GetColumnCount(); i++) {
+      auto value = base_tuple->GetValue(schema, i);
+      if (target_tuple == nullptr || !value.CompareExactlyEquals(target_tuple->GetValue(schema, i))) {
+        
+        log.modified_fields_[i] = true;
+        columns.push_back(schema->GetColumn(i));
+        values.push_back(value);
+      }
+    }
+  }
+  
+  Schema partial(columns);
+  
+  log.tuple_ = Tuple(values, &partial);
+  return log;
 }
 
 /**
@@ -151,7 +222,28 @@ auto GenerateNewUndoLog(const Schema *schema, const Tuple *base_tuple, const Tup
  */
 auto GenerateUpdatedUndoLog(const Schema *schema, const Tuple *base_tuple, const Tuple *target_tuple,
                             const UndoLog &log) -> UndoLog {
-  UNIMPLEMENTED("not implemented");
+  if (log.is_deleted_) {
+    return log;
+  }
+  
+  auto original = ReconstructTuple(schema, base_tuple == nullptr ? log.tuple_ : *base_tuple, {0, base_tuple == nullptr}, {log});
+  auto updated = GenerateNewUndoLog(schema, &*original, target_tuple, log.ts_, log.prev_version_);
+  
+  std::vector<Column> columns;
+  std::vector<Value> values;
+  
+  for (uint32_t i = 0; i < schema->GetColumnCount(); i++) {
+    updated.modified_fields_[i] = updated.modified_fields_[i] || log.modified_fields_[i];
+    
+    if (updated.modified_fields_[i]) {
+      columns.push_back(schema->GetColumn(i));
+      values.push_back(original->GetValue(schema, i));
+    }
+  }
+  
+  Schema partial(columns);
+  updated.tuple_ = Tuple(values, &partial);
+  return updated;
 }
 
 void TxnMgrDbg(const std::string &info, TransactionManager *txn_mgr, const TableInfo *table_info,
