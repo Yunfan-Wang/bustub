@@ -51,15 +51,24 @@ void UpdateExecutor::Init() {
  */
 auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                           size_t batch_size) -> bool {
-    tuple_batch->clear();
+  tuple_batch->clear();
   rid_batch->clear();
   if (finished_ || batch_size == 0) {
     return false;
   }
-
+  // debug start
+  // printf("")
   auto catalog = exec_ctx_->GetCatalog();
   auto table = catalog->GetTable(plan_->GetTableOid());
   auto txn = exec_ctx_->GetTransaction();
+
+  IndexInfo *primary = nullptr;
+  for (const auto &index : catalog->GetTableIndexes(table->name_)) {
+    if (index->is_primary_key_) {
+      primary = index.get();
+      break;
+    }
+  }
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
   int32_t affected = 0;
@@ -70,6 +79,8 @@ auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
       pending.emplace_back(rids[i], std::move(tuples[i]));
     }
   }
+
+  std::vector<Tuple> inserts;
   for (const auto &[rid, tuple] : pending) {
     std::vector<Value> values;
     values.reserve(plan_->target_expressions_.size());
@@ -77,9 +88,25 @@ auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
       values.push_back(expr->Evaluate(&tuple, table->schema_));
     }
     Tuple replacement(values, &table->schema_);
+    //
+    if (primary != nullptr) {
+      const auto &attrs = primary->index_->GetKeyAttrs();
+      auto old_key = tuple.KeyFromTuple(table->schema_, primary->key_schema_, attrs);
+      auto new_key = replacement.KeyFromTuple(table->schema_, primary->key_schema_, attrs);
+      if (!IsTupleContentEqual(old_key, new_key)) {
+        if (ModifyTuple(exec_ctx_->GetTransactionManager(), table.get(), txn, rid, nullptr)) {
+          inserts.push_back(std::move(replacement));
+          affected++;
+        }
+        continue;
+      }
+    }
     if (ModifyTuple(exec_ctx_->GetTransactionManager(), table.get(), txn, rid, &replacement)) {
       affected++;
     }
+  }
+  for (const auto &tuple : inserts) {
+    InsertTuple(exec_ctx_->GetTransactionManager(), table.get(), primary, txn, tuple);
   }
 
   tuple_batch->emplace_back(std::vector<Value>{ValueFactory::GetIntegerValue(affected)}, &GetOutputSchema());

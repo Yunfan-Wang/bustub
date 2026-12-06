@@ -16,6 +16,7 @@
 #include <utility>
 #include "execution/executors/insert_executor.h"
 
+#include "execution/execution_common.h"
 #include "type/value_factory.h"
 
 namespace bustub {
@@ -56,7 +57,14 @@ auto InsertExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
   auto catalog = exec_ctx_->GetCatalog();
   auto table = catalog->GetTable(plan_->GetTableOid());
-  auto indexes = catalog->GetTableIndexes(table->name_);
+  
+  IndexInfo *primary = nullptr;
+  for (const auto &index : catalog->GetTableIndexes(table->name_)) {
+    if (index->is_primary_key_) {
+      primary = index.get();
+      break;
+    }
+  }
   auto txn = exec_ctx_->GetTransaction();
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
@@ -64,18 +72,9 @@ auto InsertExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
   while (child_executor_->Next(&tuples, &rids, batch_size)) {
     for (const auto &tuple : tuples) {
-      auto rid = table->table_->InsertTuple({txn->GetTransactionTempTs(), false}, tuple, exec_ctx_->GetLockManager(), txn, table->oid_);
-      
-      if (!rid.has_value()) {
-        continue;
+      if (InsertTuple(exec_ctx_->GetTransactionManager(), table.get(), primary, txn, tuple)) {
+        inserted++;
       }
-
-      for (const auto &index : indexes) {
-        auto key = tuple.KeyFromTuple(table->schema_, index->key_schema_, index->index_->GetKeyAttrs());
-        index->index_->InsertEntry(key, *rid, txn);
-      }
-      txn->AppendWriteSet(table->oid_, *rid);
-      inserted++;
     }
   }
 

@@ -62,7 +62,9 @@ auto GenerateNewUndoLog(const Schema *schema, const Tuple *base_tuple, const Tup
 auto GenerateUpdatedUndoLog(const Schema *schema, const Tuple *base_tuple, const Tuple *target_tuple,
                             const UndoLog &log) -> UndoLog;
 
-auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn, RID rid, const Tuple *target) -> bool;
+auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn, RID rid, const Tuple *target, bool insert = false) -> bool;
+
+auto InsertTuple(TransactionManager *txn_mgr, TableInfo *table, IndexInfo *index, Transaction *txn, const Tuple &tuple) -> bool;
 
 void TxnMgrDbg(const std::string &info, TransactionManager *txn_mgr, const TableInfo *table_info,
                TableHeap *table_heap);

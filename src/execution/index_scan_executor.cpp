@@ -14,6 +14,9 @@
 #include "common/macros.h"
 
 #include <unordered_set>
+
+#include "concurrency/transaction_manager.h"
+#include "execution/execution_common.h"
 #include "storage/index/b_plus_tree_index.h"
 #include "type/limits.h"
 #include "type/value_factory.h"
@@ -56,8 +59,9 @@ IndexScanExecutor::IndexScanExecutor(ExecutorContext *exec_ctx, const IndexScanP
     : AbstractExecutor(exec_ctx), plan_(plan) {}
 
 void IndexScanExecutor::Init() {
-  next_ = 0;
+next_ = 0;
   rids_.clear();
+  exec_ctx_->GetTransaction()->AppendScanPredicate(plan_->table_oid_, plan_->filter_predicate_);
   auto *catalog = exec_ctx_->GetCatalog();
   table_ = catalog->GetTable(plan_->table_oid_);
   auto index = catalog->GetIndex(plan_->GetIndexOid());
@@ -68,13 +72,11 @@ void IndexScanExecutor::Init() {
   }
   const auto columns = index->key_schema_.GetColumnCount();
   if (!keys.empty() && columns == 1) {
-    // if bugs, check here
     std::unordered_set<RID> seen;
     for (const auto &key : keys) {
       if (key.IsNull()) {
         continue;
       }
-
       std::vector<RID> matches;
       index->index_->ScanKey(Tuple({key}, &index->key_schema_), &matches, exec_ctx_->GetTransaction());
       for (const auto &rid : matches) {
@@ -121,11 +123,18 @@ auto IndexScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vecto
   rid_batch->clear();
   while (next_ < rids_.size() && tuple_batch->size() < batch_size) {
     const auto rid = rids_[next_++];
-
-    auto [meta, tuple] = table_->table_->GetTuple(rid);
-    if (meta.is_deleted_) {
+    auto *txn_mgr = exec_ctx_->GetTransactionManager();
+    auto [meta, tuple, link] = GetTupleAndUndoLink(txn_mgr, table_->table_.get(), rid);
+    auto logs = CollectUndoLogs(rid, meta, tuple, link, exec_ctx_->GetTransaction(), txn_mgr);
+    if (!logs.has_value()) {
       continue;
     }
+    auto visible = ReconstructTuple(&table_->schema_, tuple, meta, *logs);
+    if (!visible.has_value()) {
+      continue;
+    }
+    tuple = std::move(*visible);
+    tuple.SetRid(rid);
     // update value
     if (plan_->filter_predicate_ != nullptr) {
       auto value = plan_->filter_predicate_->Evaluate(&tuple, GetOutputSchema());

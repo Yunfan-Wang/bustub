@@ -246,31 +246,37 @@ auto GenerateUpdatedUndoLog(const Schema *schema, const Tuple *base_tuple, const
   return updated;
 }
 
-auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn, RID rid, const Tuple *target)
+auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn, RID rid, const Tuple *target, bool insert)
     -> bool {
- 
+
   auto guard = table->table_->AcquireTablePageWriteLock(rid);
   auto *page = guard.AsMut<TablePage>();
   auto [meta, tuple] = table->table_->GetTupleWithLockAcquired(rid, page);
-  
+
   if (meta.ts_ != txn->GetTransactionTempTs() && meta.ts_ > txn->GetReadTs()) {
     txn->SetTainted();
     throw ExecutionException("write conflict");
   }
-  if (meta.is_deleted_) {
+
+  if (insert && !meta.is_deleted_) {
+    txn->SetTainted();
+    throw ExecutionException("duplicate primary key");
+  }
+
+  if (!insert && meta.is_deleted_) {
     return false;
   }
 
+  const Tuple *base = meta.is_deleted_ ? nullptr : &tuple;
   auto link = txn_mgr->GetUndoLink(rid);
+  
   if (meta.ts_ == txn->GetTransactionTempTs()) {
     if (link.has_value() && link->prev_txn_ == txn->GetTransactionId()) {
       auto log = txn->GetUndoLog(link->prev_log_idx_);
-      
-      txn->ModifyUndoLog(link->prev_log_idx_, GenerateUpdatedUndoLog(&table->schema_, &tuple, target, log));
+      txn->ModifyUndoLog(link->prev_log_idx_, GenerateUpdatedUndoLog(&table->schema_, base, target, log));
     }
   } else {
-    auto log = GenerateNewUndoLog(&table->schema_, &tuple, target, meta.ts_, link.value_or(UndoLink{}));
-    
+    auto log = GenerateNewUndoLog(&table->schema_, base, target, meta.ts_, link.value_or(UndoLink{}));
     link = txn->AppendUndoLog(std::move(log));
     txn_mgr->UpdateUndoLink(rid, link);
   }
@@ -279,10 +285,37 @@ auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn
   return true;
 }
 
+auto InsertTuple(TransactionManager *txn_mgr, TableInfo *table, IndexInfo *index, Transaction *txn, const Tuple &tuple)
+    -> bool {
+  Tuple key;
+  if (index != nullptr) {
+    key = tuple.KeyFromTuple(table->schema_, index->key_schema_, index->index_->GetKeyAttrs());
+    std::vector<RID> matches;
+    
+    index->index_->ScanKey(key, &matches, txn);
+    if (!matches.empty()) {
+      return ModifyTuple(txn_mgr, table, txn, matches.front(), &tuple, true);
+    }
+  }
+
+  auto rid = table->table_->InsertTuple({txn->GetTransactionTempTs(), false}, tuple, nullptr, txn, table->oid_);
+  if (!rid.has_value()) {
+    return false;
+  }
+
+  txn->AppendWriteSet(table->oid_, *rid);
+  if (index != nullptr && !index->index_->InsertEntry(key, *rid, txn)) {
+    txn->SetTainted();
+
+    throw ExecutionException("duplicate primary key");
+  }
+  return true;
+}
+
 void TxnMgrDbg(const std::string &info, TransactionManager *txn_mgr, const TableInfo *table_info,
                TableHeap *table_heap) {
   // always use stderr for printing logs...
-  
+
   fmt::println(stderr, "{}", info);
   for (auto it = table_heap->MakeIterator(); !it.IsEnd(); ++it) {
     auto rid = it.GetRID();
