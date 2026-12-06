@@ -14,10 +14,10 @@ int main() {
   GenericComparator<8> comparator(&schema);
   auto disk_manager = std::make_shared<DiskManagerUnlimitedMemory>();
   auto bpm = std::make_shared<BufferPoolManager>(2, disk_manager.get());
-  
+
   auto page_id = bpm->NewPage();
   GenericKey<8> key;
-  //sep here
+  // sep here
   {
     auto guard = bpm->WritePage(page_id);
     auto leaf = guard.AsMut<BPlusTreeLeafPage<GenericKey<8>, RID, GenericComparator<8>, 2>>();
@@ -30,12 +30,13 @@ int main() {
   }
 
   auto traced_bpm = std::make_shared<TracedBufferPoolManager>(bpm.get());
-  IndexIterator<GenericKey<8>, RID, GenericComparator<8>, 2> iterator(traced_bpm, bpm->ReadPage(page_id), 0, INVALID_PAGE_ID, comparator);
+  IndexIterator<GenericKey<8>, RID, GenericComparator<8>, 2> iterator(traced_bpm, bpm->ReadPage(page_id), 0,
+                                                                      INVALID_PAGE_ID, comparator);
 
   std::cout << "leaf keys: 10 20 30; tbs 20\nvisible keys:";
   while (!iterator.IsEnd()) {
     std::cout << ' ' << (*iterator).first.GetAsInteger() << ':' << (*iterator).second;
-    
+
     ++iterator;
   }
   std::cout << "\npin after scan: " << bpm->GetPinCount(page_id).value_or(0) << '\n';

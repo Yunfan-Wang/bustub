@@ -22,7 +22,7 @@ TEST(P2Insert, split300) {
   std::vector<int> numbers(300);
   std::iota(numbers.begin(), numbers.end(), -150);
   std::mt19937 random(213);
-  
+
   std::shuffle(numbers.begin(), numbers.end(), random);
   for (int number : numbers) {
     key.SetFromInteger(number);
@@ -39,4 +39,4 @@ TEST(P2Insert, split300) {
   EXPECT_FALSE(guard.As<BPlusTreePage>()->IsLeafPage());
 }
 
-}
+}  // namespace bustub

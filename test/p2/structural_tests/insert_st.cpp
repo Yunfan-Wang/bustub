@@ -10,7 +10,7 @@ using namespace bustub;
 
 int main() {
   Schema schema({Column("a", TypeId::BIGINT)});
-  
+
   GenericComparator<8> comparator(&schema);
   auto disk_manager = std::make_shared<DiskManagerUnlimitedMemory>();
   auto bpm = std::make_shared<BufferPoolManager>(8, disk_manager.get());

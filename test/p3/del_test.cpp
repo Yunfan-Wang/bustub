@@ -19,7 +19,7 @@ TEST(DeleteLocalTest, index) {
   BufferPoolManager bpm(8, &disk);
   Catalog catalog(&bpm, nullptr, nullptr);
   ExecutorContext context(nullptr, &catalog, &bpm, nullptr, nullptr, false);
-  
+
   auto schema = std::make_shared<Schema>(std::vector<Column>{Column("id", TypeId::INTEGER)});
   auto count_schema = std::make_shared<Schema>(std::vector<Column>{Column("count", TypeId::INTEGER)});
   auto table = catalog.CreateTable(nullptr, "items", *schema);
@@ -37,7 +37,7 @@ TEST(DeleteLocalTest, index) {
   auto one = std::make_shared<ConstantValueExpression>(ValueFactory::GetIntegerValue(1));
   auto predicate = std::make_shared<ComparisonExpression>(column, one, ComparisonType::Equal);
   auto scan = std::make_shared<SeqScanPlanNode>(schema, table->oid_, table->name_, predicate);
-  
+
   DeletePlanNode plan(count_schema, scan, table->oid_);
   DeleteExecutor executor(&context, &plan, std::make_unique<SeqScanExecutor>(&context, scan.get()));
 
@@ -56,4 +56,4 @@ TEST(DeleteLocalTest, index) {
   EXPECT_EQ(std::vector<RID>{*other_rid}, rids);
 }
 
-}
+}  // namespace bustub

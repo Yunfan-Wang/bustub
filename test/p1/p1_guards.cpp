@@ -37,34 +37,34 @@ TEST(P1Guards, rw) {
     std::strcpy(guard.GetDataMut(), "done");
     written.set_value();
   });
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-// 
-//   
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
+  //
   writer_started.wait();
   EXPECT_EQ(std::future_status::timeout, write_finished.wait_for(50ms));
   reader.Drop();
@@ -73,7 +73,7 @@ TEST(P1Guards, rw) {
   other_reader.join();
   EXPECT_EQ(std::future_status::ready, write_finished.wait_for(2s));
   writer.join();
-  
+
   {
     auto guard = bpm->ReadPage(id);
     EXPECT_STREQ(guard.GetData(), "done");
@@ -81,4 +81,4 @@ TEST(P1Guards, rw) {
   EXPECT_EQ(0, bpm->GetPinCount(id));
 }
 
-}
+}  // namespace bustub

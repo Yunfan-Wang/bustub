@@ -40,7 +40,7 @@ void NestedLoopJoinExecutor::Init() {
   left_->Init();
   left_batch_.clear();
   right_batch_.clear();
-  
+
   left_pos_ = right_pos_ = 0;
   matched_ = false;
 }
@@ -56,10 +56,10 @@ auto NestedLoopJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::
                                   size_t batch_size) -> bool {
   tuple_batch->clear();
   rid_batch->clear();
-  
+
   const auto &left_schema = left_->GetOutputSchema();
   const auto &right_schema = right_->GetOutputSchema();
-  
+
   std::vector<RID> child_rids;
   while (tuple_batch->size() < batch_size) {
     if (left_pos_ == left_batch_.size()) {
@@ -69,7 +69,7 @@ auto NestedLoopJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::
       }
       right_->Init();
     }
-    
+
     const auto &left = left_batch_[left_pos_];
     if (right_pos_ == right_batch_.size()) {
       right_pos_ = 0;
@@ -86,7 +86,7 @@ auto NestedLoopJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::
         continue;
       }
     }
-    
+
     const auto &right = right_batch_[right_pos_++];
     if (plan_->Predicate() != nullptr) {
       auto value = plan_->Predicate()->EvaluateJoin(&left, left_schema, &right, right_schema);
@@ -94,11 +94,11 @@ auto NestedLoopJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::
         continue;
       }
     }
-    
+
     tuple_batch->push_back(JoinTuple(left, left_schema, &right, right_schema, GetOutputSchema()));
     matched_ = true;
   }
-  
+
   rid_batch->resize(tuple_batch->size());
   return !tuple_batch->empty();
 }

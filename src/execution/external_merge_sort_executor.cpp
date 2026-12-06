@@ -61,20 +61,19 @@ auto MergeSortRun::Iterator::operator*() -> Tuple {
 template <size_t K>
 ExternalMergeSortExecutor<K>::ExternalMergeSortExecutor(ExecutorContext *exec_ctx, const SortPlanNode *plan,
                                                         std::unique_ptr<AbstractExecutor> &&child_executor)
-    : AbstractExecutor(exec_ctx), plan_(plan), cmp_(plan->GetOrderBy()), child_executor_(std::move(child_executor)) {
-}
+    : AbstractExecutor(exec_ctx), plan_(plan), cmp_(plan->GetOrderBy()), child_executor_(std::move(child_executor)) {}
 
 /** Initialize the external merge sort */
 template <size_t K>
 void ExternalMergeSortExecutor<K>::Init() {
   run_ = MergeSortRun{};
   child_executor_->Init();
-  
+
   auto *bpm = exec_ctx_->GetBufferPoolManager();
   std::vector<MergeSortRun> runs;
   std::vector<SortEntry> entries;
   IntermediateResultPage space;
-  
+
   space.Init();
 
   auto save_run = [&]() {
@@ -89,7 +88,7 @@ void ExternalMergeSortExecutor<K>::Init() {
 
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
-  
+
   while (child_executor_->Next(&tuples, &rids, BUSTUB_BATCH_SIZE)) {
     for (auto &tuple : tuples) {
       if (!space.Append(tuple)) {
@@ -149,7 +148,6 @@ auto ExternalMergeSortExecutor<K>::Merge(MergeSortRun &left, MergeSortRun &right
   return merged;
 }
 
-
 /**
  * Yield the next tuple batch from the external merge sort.
  * @param[out] tuple_batch The next tuple batch produced by the external merge sort.
@@ -160,10 +158,9 @@ auto ExternalMergeSortExecutor<K>::Merge(MergeSortRun &left, MergeSortRun &right
 template <size_t K>
 auto ExternalMergeSortExecutor<K>::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                                         size_t batch_size) -> bool {
-  
   tuple_batch->clear();
   rid_batch->clear();
-  
+
   while (it_ != run_.End() && tuple_batch->size() < batch_size) {
     tuple_batch->push_back(*it_);
     rid_batch->emplace_back();

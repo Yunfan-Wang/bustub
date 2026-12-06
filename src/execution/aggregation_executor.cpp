@@ -26,15 +26,14 @@ namespace bustub {
 AggregationExecutor::AggregationExecutor(ExecutorContext *exec_ctx, const AggregationPlanNode *plan,
                                          std::unique_ptr<AbstractExecutor> &&child_executor)
     : AbstractExecutor(exec_ctx),
-    plan_(plan),
-    child_executor_(std::move(child_executor)),
-    aht_(plan->GetAggregates(), plan->GetAggregateTypes()),
-    aht_iterator_(aht_.Begin()) {
-}
+      plan_(plan),
+      child_executor_(std::move(child_executor)),
+      aht_(plan->GetAggregates(), plan->GetAggregateTypes()),
+      aht_iterator_(aht_.Begin()) {}
 
 /** Initialize the aggregation */
 void AggregationExecutor::Init() {
-    child_executor_->Init();
+  child_executor_->Init();
   aht_.Clear();
   std::vector<Tuple> tuples;
   std::vector<RID> rids;

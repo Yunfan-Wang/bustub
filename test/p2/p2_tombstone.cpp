@@ -50,4 +50,4 @@ TEST(P2Tombstone, reuse80) {
   EXPECT_TRUE(tree.Begin().IsEnd());
 }
 
-}
+}  // namespace bustub

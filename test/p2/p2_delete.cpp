@@ -20,7 +20,7 @@ TEST(P2Delete, mix2500) {
   GenericKey<8> key;
   std::map<int, RID> expected;
   std::mt19937 random(2026);
-  
+
   for (int step = 0; step < 2500; ++step) {
     int number = static_cast<int>(random() % 300) - 150;
     key.SetFromInteger(number);
@@ -38,7 +38,7 @@ TEST(P2Delete, mix2500) {
       ASSERT_EQ(1, found.size());
       EXPECT_EQ(expected.at(number), found[0]);
     }
-    
+
     if (step % 50 == 0) {
       auto iterator = tree.Begin();
       for (const auto &entry : expected) {
@@ -60,4 +60,4 @@ TEST(P2Delete, mix2500) {
   EXPECT_EQ(INVALID_PAGE_ID, tree.GetRootPageId());
 }
 
-}
+}  // namespace bustub

@@ -46,10 +46,10 @@ class IntermediateResultPage {
   auto GetTuple(uint32_t index) const -> Tuple {
     Slot slot;
     std::memcpy(&slot, data_ + index * sizeof(Slot), sizeof(slot));
-    if (slot.length == 0) {
+    if (slot.length_ == 0) {
       return Tuple{};
     }
-    return Tuple(RID{}, data_ + slot.offset, slot.length);
+    return {RID{}, data_ + slot.offset_, slot.length_};
   }
 
  private:
@@ -58,8 +58,8 @@ class IntermediateResultPage {
    * the sort page before the start of the actual data.
    */
   struct Slot {
-    uint32_t offset;
-    uint32_t length;
+    uint32_t offset_;
+    uint32_t length_;
   };
 
   uint32_t count_;

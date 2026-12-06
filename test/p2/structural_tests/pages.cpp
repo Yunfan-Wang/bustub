@@ -11,8 +11,9 @@ int main() {
   alignas(LeafPage) char leaf_data[BUSTUB_PAGE_SIZE] = {0};
   auto leaf = reinterpret_cast<LeafPage *>(leaf_data);
   leaf->Init(4);
-  
-  std::cout << "leaf size/max/min: " << leaf->GetSize() << '/' << leaf->GetMaxSize() << '/' << leaf->GetMinSize() << '\n';
+
+  std::cout << "leaf size/max/min: " << leaf->GetSize() << '/' << leaf->GetMaxSize() << '/' << leaf->GetMinSize()
+            << '\n';
   GenericKey<8> key;
   for (int number : {10, 30}) {
     key.SetFromInteger(number);
@@ -21,7 +22,7 @@ int main() {
 
   key.SetFromInteger(20);
   leaf->InsertAt(1, key, RID(0, 20));
-  //bruh1
+  // bruh1
   std::cout << "ins 20 bet 10 and 30: " << leaf->ToString() << '\n';
   for (int i = 0; i < leaf->GetSize(); i++) {
     std::cout << leaf->KeyAt(i).GetAsInteger() << ':' << leaf->ValueAt(i) << '\n';
@@ -34,7 +35,7 @@ int main() {
   internal->Init(4);
   Schema schema({Column("a", TypeId::BIGINT)});
   GenericComparator<8> comparator(&schema);
-  
+
   key.SetFromInteger(999);
   internal->InsertAt(0, key, 10);
   key.SetFromInteger(20);
@@ -42,7 +43,7 @@ int main() {
   key.SetFromInteger(40);
   internal->InsertAt(2, key, 12);
   std::cout << "internal seps: " << internal->ToString() << '\n';
-  
+
   for (int query : {0, 19, 20, 39, 40, 99}) {
     key.SetFromInteger(query);
     int index = internal->Lookup(key, comparator);
@@ -50,7 +51,7 @@ int main() {
   }
 
   internal->RemoveAt(1);
-  
+
   std::cout << "remove c 11: " << internal->ToString() << '\n';
   std::cout << "cs: " << internal->ValueAt(0) << ' ' << internal->ValueAt(1) << '\n';
 }

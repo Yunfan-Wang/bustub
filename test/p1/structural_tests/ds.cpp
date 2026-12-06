@@ -33,8 +33,6 @@ int main() {
   requests.push_back({true, data, 0, std::move(promise1)});
   requests.push_back({false, output, 0, std::move(promise2)});
 
-
-
   // Scheduler
   disk_scheduler->Schedule(requests);
   bool written = future1.get();

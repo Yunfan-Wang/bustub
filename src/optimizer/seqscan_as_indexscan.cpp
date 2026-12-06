@@ -50,8 +50,7 @@ auto Collect(const AbstractExpressionRef &expr, LogicType split, Equalities *key
   return false;
 }
 
-}
-
+}  // namespace
 
 /**
  * @brief Optimizes seq scan as index scan if there's an index on a table
@@ -107,6 +106,8 @@ auto Optimizer::OptimizeSeqScanAsIndexScan(const bustub::AbstractPlanNodeRef &pl
   if (best.empty()) {
     return result;
   }
-  return std::make_shared<IndexScanPlanNode>(scan->output_schema_, scan->GetTableOid(), oid, scan->filter_predicate_, std::move(best));}
+  return std::make_shared<IndexScanPlanNode>(scan->output_schema_, scan->GetTableOid(), oid, scan->filter_predicate_,
+                                             std::move(best));
+}
 
 }  // namespace bustub

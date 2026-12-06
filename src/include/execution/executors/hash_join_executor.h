@@ -20,9 +20,9 @@
 
 #include "execution/executor_context.h"
 #include "execution/executors/abstract_executor.h"
+#include "execution/plans/aggregation_plan.h"
 #include "execution/plans/hash_join_plan.h"
 #include "storage/table/tuple.h"
-#include "execution/plans/aggregation_plan.h"
 
 namespace bustub {
 
@@ -47,7 +47,7 @@ class HashJoinExecutor : public AbstractExecutor {
  private:
   /** The HashJoin plan node to be executed. */
 
-  static constexpr size_t PARTITIONS = 16;
+  static constexpr size_t PARTITIONS = 4;
   static constexpr size_t BUILD_BYTES = 4096;
 
   using Partition = std::vector<page_id_t>;
@@ -59,29 +59,27 @@ class HashJoinExecutor : public AbstractExecutor {
   auto LoadLeftPage() -> bool;
   auto BuildChunk() -> bool;
 
-
   const HashJoinPlanNode *plan_;
   std::unique_ptr<AbstractExecutor> left_;
   std::unique_ptr<AbstractExecutor> right_;
-  
+
   Partitions left_pages_;
   Partitions right_pages_;
   std::vector<Tuple> left_rows_;
   std::vector<bool> matched_;
-  
+
   std::unordered_map<AggregateKey, std::vector<Tuple>> build_;
   const std::vector<Tuple> *matches_{nullptr};
-  
+
   size_t partition_{0};
   size_t left_page_{0};
   size_t right_page_{0};
   uint32_t right_slot_{0};
-  
+
   size_t left_row_{0};
   size_t match_row_{0};
-  
+
   bool emit_unmatched_{false};
-  
 };
 
 }  // namespace bustub

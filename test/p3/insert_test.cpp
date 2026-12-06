@@ -18,10 +18,10 @@ namespace bustub {
 TEST(InsertLocalTest, index3) {
   DiskManagerUnlimitedMemory disk;
   BufferPoolManager bpm(8, &disk);
-  
+
   Catalog catalog(&bpm, nullptr, nullptr);
   ExecutorContext context(nullptr, &catalog, &bpm, nullptr, nullptr, false);
-  
+
   auto schema = std::make_shared<Schema>(std::vector<Column>{Column("id", TypeId::INTEGER)});
   auto count_schema = std::make_shared<Schema>(std::vector<Column>{Column("count", TypeId::INTEGER)});
   auto table = catalog.CreateTable(nullptr, "items", *schema);
@@ -33,7 +33,7 @@ TEST(InsertLocalTest, index3) {
   for (int id : {1, 2, 3}) {
     rows.push_back({std::make_shared<ConstantValueExpression>(ValueFactory::GetIntegerValue(id))});
   }
-  
+
   // don't need more tests.
   auto values = std::make_shared<ValuesPlanNode>(schema, rows);
   InsertPlanNode plan(count_schema, values, table->oid_);
@@ -41,11 +41,11 @@ TEST(InsertLocalTest, index3) {
 
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
-  
+
   insert.Init();
   ASSERT_TRUE(insert.Next(&tuples, &rids, 2));
-  
-  //value test v1
+
+  // value test v1
   ASSERT_EQ(1, tuples.size());
   EXPECT_EQ(3, tuples[0].GetValue(count_schema.get(), 0).GetAs<int32_t>());
   EXPECT_FALSE(insert.Next(&tuples, &rids, 2));
@@ -53,14 +53,14 @@ TEST(InsertLocalTest, index3) {
   for (int id : {1, 2, 3}) {
     Tuple key({ValueFactory::GetIntegerValue(id)}, schema.get());
     index->index_->ScanKey(key, &rids, nullptr);
-    
+
     ASSERT_EQ(1, rids.size());
     auto [meta, tuple] = table->table_->GetTuple(rids[0]);
     EXPECT_FALSE(meta.is_deleted_);
     EXPECT_EQ(id, tuple.GetValue(schema.get(), 0).GetAs<int32_t>());
-    
+
     rids.clear();
   }
 }
 
-}
+}  // namespace bustub

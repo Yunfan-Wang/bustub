@@ -37,8 +37,6 @@ TEST(P1Arc, ghost) {
 
   ASSERT_EQ(4, arc.Evict());
 
-
-  
   ASSERT_EQ(0, arc.Evict());
 
   arc.RecordAccess(4, 1);
@@ -48,4 +46,4 @@ TEST(P1Arc, ghost) {
   ASSERT_EQ(1, arc.Evict());
 }
 
-}
+}  // namespace bustub

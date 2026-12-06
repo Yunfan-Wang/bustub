@@ -29,26 +29,26 @@ auto TupleComparator::operator()(const SortEntry &entry_a, const SortEntry &entr
     const auto &left = entry_a.first[i];
     const auto &right = entry_b.first[i];
     const auto &[dir, nulls, expr] = order_bys_[i];
-    
+
     bool desc = dir == OrderByType::DESC;
-    
+
     if (left.IsNull() && right.IsNull()) {
       continue;
     }
-    
+
     if (left.IsNull() || right.IsNull()) {
       bool first = nulls == OrderByNullType::NULLS_FIRST || (nulls == OrderByNullType::DEFAULT && !desc);
       return left.IsNull() == first;
     }
-    
+
     if (left.CompareEquals(right) == CmpBool::CmpTrue) {
       continue;
     }
-    
+
     if (desc) {
       return left.CompareGreaterThan(right) == CmpBool::CmpTrue;
     }
-    
+
     return left.CompareLessThan(right) == CmpBool::CmpTrue;
   }
 
@@ -62,7 +62,7 @@ auto TupleComparator::operator()(const SortEntry &entry_a, const SortEntry &entr
  */
 auto GenerateSortKey(const Tuple &tuple, const std::vector<OrderBy> &order_bys, const Schema &schema) -> SortKey {
   SortKey key;
-  
+
   for (const auto &[dir, nulls, expr] : order_bys) {
     key.push_back(expr->Evaluate(&tuple, schema));
   }
@@ -71,7 +71,7 @@ auto GenerateSortKey(const Tuple &tuple, const std::vector<OrderBy> &order_bys, 
 }
 
 auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple *right, const Schema &right_schema,
-                      const Schema &output_schema) -> Tuple {
+               const Schema &output_schema) -> Tuple {
   std::vector<Value> values;
 
   for (uint32_t i = 0; i < left_schema.GetColumnCount(); i++) {
@@ -82,7 +82,7 @@ auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple *right,
                                       : right->GetValue(&right_schema, i));
   }
 
-  return Tuple(std::move(values), &output_schema);
+  return {std::move(values), &output_schema};
 }
 
 /**

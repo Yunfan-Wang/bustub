@@ -9,7 +9,7 @@ int main() {
   std::cout << "empty size: " << arc.Size() << '\n';
   std::cout << "empty victim: " << arc.Evict().value_or(-1) << '\n';
   arc.RecordAccess(0, 10);
-  
+
   std::cout << "pinned size: " << arc.Size() << '\n';
   arc.SetEvictable(0, true);
   arc.SetEvictable(0, true);

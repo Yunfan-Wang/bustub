@@ -9,7 +9,7 @@ namespace bustub {
 inline auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple *right, const Schema &right_schema,
                       const Schema &output_schema) -> Tuple {
   std::vector<Value> values;
-  
+
   for (uint32_t i = 0; i < left_schema.GetColumnCount(); i++) {
     values.push_back(left.GetValue(&left_schema, i));
   }
@@ -21,4 +21,4 @@ inline auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple 
   return Tuple(std::move(values), &output_schema);
 }
 
-}
+}  // namespace bustub

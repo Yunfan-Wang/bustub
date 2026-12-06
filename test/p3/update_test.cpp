@@ -22,13 +22,12 @@ TEST(UpdateLocalTest, index) {
   auto schema = std::make_shared<Schema>(std::vector<Column>{Column("id", TypeId::INTEGER)});
   auto count_schema = std::make_shared<Schema>(std::vector<Column>{Column("count", TypeId::INTEGER)});
   auto table = catalog.CreateTable(nullptr, "items", *schema);
-  
-  
+
   Tuple old_key({ValueFactory::GetIntegerValue(1)}, schema.get());
   Tuple other_key({ValueFactory::GetIntegerValue(2)}, schema.get());
   auto old_rid = table->table_->InsertTuple({0, false}, old_key);
   auto other_rid = table->table_->InsertTuple({0, false}, other_key);
-  
+
   ASSERT_TRUE(old_rid.has_value());
   ASSERT_TRUE(other_rid.has_value());
   auto index = catalog.CreateIndex<GenericKey<4>, RID, GenericComparator<4>>(
@@ -40,14 +39,14 @@ TEST(UpdateLocalTest, index) {
   auto predicate = std::make_shared<ComparisonExpression>(column, one, ComparisonType::Equal);
   auto scan = std::make_shared<SeqScanPlanNode>(schema, table->oid_, table->name_, predicate);
   auto three = std::make_shared<ConstantValueExpression>(ValueFactory::GetIntegerValue(3));
-  
+
   UpdatePlanNode plan(count_schema, scan, table->oid_, {three});
   UpdateExecutor executor(&context, &plan, std::make_unique<SeqScanExecutor>(&context, scan.get()));
 
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
   executor.Init();
-  
+
   ASSERT_TRUE(executor.Next(&tuples, &rids, 1));
   ASSERT_EQ(1, tuples.size());
   EXPECT_EQ(1, tuples[0].GetValue(count_schema.get(), 0).GetAs<int32_t>());
@@ -62,8 +61,7 @@ TEST(UpdateLocalTest, index) {
   rids.clear();
   Tuple new_key({ValueFactory::GetIntegerValue(3)}, schema.get());
   index->index_->ScanKey(new_key, &rids, nullptr);
-  
-  
+
   ASSERT_EQ(1, rids.size());
   EXPECT_FALSE(*old_rid == rids[0]);
   auto [meta, tuple] = table->table_->GetTuple(rids[0]);
@@ -71,4 +69,4 @@ TEST(UpdateLocalTest, index) {
   EXPECT_EQ(3, tuple.GetValue(schema.get(), 0).GetAs<int32_t>());
 }
 
-}
+}  // namespace bustub

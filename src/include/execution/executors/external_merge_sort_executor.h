@@ -35,7 +35,7 @@ class MergeSortRun {
  public:
   MergeSortRun() = default;
   MergeSortRun(std::vector<page_id_t> pages, BufferPoolManager *bpm) : pages_(std::move(pages)), bpm_(bpm) {}
-  
+
   MergeSortRun(MergeSortRun &&other) noexcept : bpm_(other.bpm_) { pages_.swap(other.pages_); }
   auto operator=(MergeSortRun &&other) noexcept -> MergeSortRun &;
   ~MergeSortRun();
@@ -61,7 +61,7 @@ class MergeSortRun {
      * Dereference the iterator to get the current tuple in the sorted run that the iterator is
      * pointing to.
      */
-    auto operator*() -> Tuple; //{ UNIMPLEMENTED("TODO(P3): Add implementation."); }
+    auto operator*() -> Tuple;  //{ UNIMPLEMENTED("TODO(P3): Add implementation."); }
 
     /**
      * Checks whether two iterators are pointing to the same tuple in the same sorted run.
@@ -74,9 +74,7 @@ class MergeSortRun {
      * Checks whether two iterators are pointing to different tuples in a sorted run or iterating
      * on different sorted runs.
      */
-    auto operator!=(const Iterator &other) const -> bool {
-      return !(*this == other); 
-    }
+    auto operator!=(const Iterator &other) const -> bool { return !(*this == other); }
 
    private:
     explicit Iterator(const MergeSortRun *run, size_t page) : run_(run), page_(page) {}
@@ -96,12 +94,12 @@ class MergeSortRun {
   /**
    * Get an iterator pointing to the beginning of the sorted run, i.e. the first tuple.
    */
-  auto Begin() -> Iterator { return Iterator(this, 0);}
+  auto Begin() -> Iterator { return Iterator(this, 0); }
 
   /**
    * Get an iterator pointing to the end of the sorted run, i.e. the position after the last tuple.
    */
-  auto End() -> Iterator { return Iterator(this, pages_.size());  }
+  auto End() -> Iterator { return Iterator(this, pages_.size()); }
 
  private:
   /** The page IDs of the sort pages that store the sorted tuples. */
@@ -143,10 +141,9 @@ class ExternalMergeSortExecutor : public AbstractExecutor {
   auto Merge(MergeSortRun &left, MergeSortRun &right) -> MergeSortRun;
 
   std::unique_ptr<AbstractExecutor> child_executor_;
-  
+
   MergeSortRun run_;
   MergeSortRun::Iterator it_;
-
 };
 
 }  // namespace bustub

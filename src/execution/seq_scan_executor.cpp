@@ -20,14 +20,14 @@ namespace bustub {
  * @param exec_ctx The executor context
  * @param plan The sequential scan plan to be executed
  */
-SeqScanExecutor::SeqScanExecutor(ExecutorContext *exec_ctx, const SeqScanPlanNode *plan) : AbstractExecutor(exec_ctx), plan_(plan) {
-}
+SeqScanExecutor::SeqScanExecutor(ExecutorContext *exec_ctx, const SeqScanPlanNode *plan)
+    : AbstractExecutor(exec_ctx), plan_(plan) {}
 
 /** Initialize the sequential scan */
-void SeqScanExecutor::Init() {  
+void SeqScanExecutor::Init() {
   auto table_info = exec_ctx_->GetCatalog()->GetTable(plan_->GetTableOid());
-  
-  iterator_.emplace(table_info->table_->MakeIterator()); 
+
+  iterator_.emplace(table_info->table_->MakeIterator());
 }
 
 /**
@@ -41,7 +41,7 @@ auto SeqScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<
                            size_t batch_size) -> bool {
   tuple_batch->clear();
   rid_batch->clear();
-  //loop through
+  // loop through
   while (tuple_batch->size() < batch_size && !iterator_->IsEnd()) {
     auto rid = iterator_->GetRID();
     auto [meta, tuple] = iterator_->GetTuple();
@@ -55,7 +55,6 @@ auto SeqScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<
       auto result = plan_->filter_predicate_->Evaluate(&tuple, GetOutputSchema());
       if (result.IsNull() || !result.GetAs<bool>()) {
         continue;
-
       }
     }
 

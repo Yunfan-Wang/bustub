@@ -51,7 +51,7 @@ class NestedLoopJoinExecutor : public AbstractExecutor {
 
   size_t left_pos_{0};
   size_t right_pos_{0};
-  
+
   bool matched_{false};
 };
 

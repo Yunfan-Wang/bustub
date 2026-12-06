@@ -51,9 +51,8 @@ class NestedIndexJoinExecutor : public AbstractExecutor {
 
   size_t outer_pos_{0};
   size_t match_pos_{0};
-  
+
   bool probed_{false};
   bool matched_{false};
-
 };
 }  // namespace bustub

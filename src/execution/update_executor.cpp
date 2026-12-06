@@ -26,8 +26,7 @@ namespace bustub {
  */
 UpdateExecutor::UpdateExecutor(ExecutorContext *exec_ctx, const UpdatePlanNode *plan,
                                std::unique_ptr<AbstractExecutor> &&child_executor)
-    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {
-}
+    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {}
 
 /** Initialize the update */
 void UpdateExecutor::Init() {
@@ -69,6 +68,7 @@ auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
       }
 
       std::vector<Value> values;
+      values.reserve(plan_->target_expressions_.size());
       for (const auto &expr : plan_->target_expressions_) {
         values.push_back(expr->Evaluate(&tuple, table->schema_));
       }
@@ -84,7 +84,7 @@ auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
         const auto &attrs = index->index_->GetKeyAttrs();
         auto okey = tuple.KeyFromTuple(table->schema_, index->key_schema_, attrs);
         auto nkey = replacement.KeyFromTuple(table->schema_, index->key_schema_, attrs);
-        
+
         index->index_->DeleteEntry(okey, rid, txn);
         index->index_->InsertEntry(nkey, *nrid, txn);
       }

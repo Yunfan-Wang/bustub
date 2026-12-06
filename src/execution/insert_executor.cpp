@@ -13,8 +13,8 @@
 #include <memory>
 #include "common/macros.h"
 
-#include "execution/executors/insert_executor.h"
 #include <utility>
+#include "execution/executors/insert_executor.h"
 
 #include "type/value_factory.h"
 
@@ -28,8 +28,7 @@ namespace bustub {
  */
 InsertExecutor::InsertExecutor(ExecutorContext *exec_ctx, const InsertPlanNode *plan,
                                std::unique_ptr<AbstractExecutor> &&child_executor)
-    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {
-}
+    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {}
 
 /** Initialize the insert */
 void InsertExecutor::Init() {

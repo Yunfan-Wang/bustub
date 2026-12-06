@@ -14,10 +14,9 @@
 #include "common/macros.h"
 
 #include <unordered_set>
+#include "storage/index/b_plus_tree_index.h"
 #include "type/limits.h"
 #include "type/value_factory.h"
-#include "storage/index/b_plus_tree_index.h"
-
 
 namespace bustub {
 namespace {
@@ -26,16 +25,15 @@ template <size_t N>
 void ScanTree(IndexInfo &info, const std::vector<Value> &prefix, std::vector<RID> *rids) {
   using Tree = BPlusTreeIndex<GenericKey<N>, RID, GenericComparator<N>>;
   auto *tree = static_cast<Tree *>(info.index_.get());
-  auto it = tree->GetEndIterator();
-  if (prefix.empty()) {
-    it = tree->GetBeginIterator();
-  } else {
+
+  GenericKey<N> lower;
+  if (!prefix.empty()) {
     auto values = prefix;
     values.resize(info.key_schema_.GetColumnCount(), ValueFactory::GetIntegerValue(BUSTUB_INT32_MIN));
-    GenericKey<N> lower;
     lower.SetFromKey(Tuple(values, &info.key_schema_));
-    it = tree->GetBeginIterator(lower);
   }
+
+  auto it = prefix.empty() ? tree->GetBeginIterator() : tree->GetBeginIterator(lower);
 
   for (; !it.IsEnd(); ++it) {
     const auto [key, rid] = *it;
@@ -48,15 +46,14 @@ void ScanTree(IndexInfo &info, const std::vector<Value> &prefix, std::vector<RID
   }
 }
 
-}
+}  // namespace
 /**
  * Creates a new index scan executor.
  * @param exec_ctx the executor context
  * @param plan the index scan plan to be executed
  */
 IndexScanExecutor::IndexScanExecutor(ExecutorContext *exec_ctx, const IndexScanPlanNode *plan)
-    : AbstractExecutor(exec_ctx), plan_(plan) {
-}
+    : AbstractExecutor(exec_ctx), plan_(plan) {}
 
 void IndexScanExecutor::Init() {
   next_ = 0;
@@ -65,6 +62,7 @@ void IndexScanExecutor::Init() {
   table_ = catalog->GetTable(plan_->table_oid_);
   auto index = catalog->GetIndex(plan_->GetIndexOid());
   std::vector<Value> keys;
+  keys.reserve(plan_->pred_keys_.size());
   for (const auto &expr : plan_->pred_keys_) {
     keys.push_back(expr->Evaluate(nullptr, GetOutputSchema()));
   }
@@ -76,7 +74,7 @@ void IndexScanExecutor::Init() {
       if (key.IsNull()) {
         continue;
       }
-      
+
       std::vector<RID> matches;
       index->index_->ScanKey(Tuple({key}, &index->key_schema_), &matches, exec_ctx_->GetTransaction());
       for (const auto &rid : matches) {
@@ -123,12 +121,12 @@ auto IndexScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vecto
   rid_batch->clear();
   while (next_ < rids_.size() && tuple_batch->size() < batch_size) {
     const auto rid = rids_[next_++];
-    
+
     auto [meta, tuple] = table_->table_->GetTuple(rid);
     if (meta.is_deleted_) {
       continue;
     }
-    //update value
+    // update value
     if (plan_->filter_predicate_ != nullptr) {
       auto value = plan_->filter_predicate_->Evaluate(&tuple, GetOutputSchema());
       if (value.IsNull() || !value.GetAs<bool>()) {

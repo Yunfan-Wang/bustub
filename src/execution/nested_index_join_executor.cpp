@@ -11,8 +11,8 @@
 //===----------------------------------------------------------------------===//
 
 #include "execution/executors/nested_index_join_executor.h"
-#include "common/macros.h"
 #include "common/exception.h"
+#include "common/macros.h"
 #include "execution/execution_common.h"
 
 namespace bustub {
@@ -37,10 +37,10 @@ void NestedIndexJoinExecutor::Init() {
   auto *catalog = exec_ctx_->GetCatalog();
   table_ = catalog->GetTable(plan_->GetInnerTableOid());
   index_ = catalog->GetIndex(plan_->GetIndexOid());
-  
+
   outer_.clear();
   matches_.clear();
-  
+
   outer_pos_ = match_pos_ = 0;
   probed_ = false;
   matched_ = false;
@@ -50,7 +50,7 @@ auto NestedIndexJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std:
                                    size_t batch_size) -> bool {
   tuple_batch->clear();
   rid_batch->clear();
-  
+
   const auto &outer_schema = child_->GetOutputSchema();
   const auto &inner_schema = plan_->InnerTableSchema();
   std::vector<RID> child_rids;
@@ -62,7 +62,7 @@ auto NestedIndexJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std:
         break;
       }
     }
-    
+
     const auto &outer = outer_[outer_pos_];
     if (!probed_) {
       auto key = plan_->KeyPredicate()->Evaluate(&outer, outer_schema);
@@ -72,7 +72,7 @@ auto NestedIndexJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std:
       }
       probed_ = true;
     }
-    
+
     while (match_pos_ < matches_.size() && tuple_batch->size() < batch_size) {
       auto [meta, inner] = table_->table_->GetTuple(matches_[match_pos_++]);
       if (meta.is_deleted_) {
@@ -81,22 +81,22 @@ auto NestedIndexJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std:
       tuple_batch->push_back(JoinTuple(outer, outer_schema, &inner, inner_schema, GetOutputSchema()));
       matched_ = true;
     }
-    
+
     if (match_pos_ < matches_.size()) {
       break;
     }
-    
+
     if (!matched_ && plan_->GetJoinType() == JoinType::LEFT) {
       tuple_batch->push_back(JoinTuple(outer, outer_schema, nullptr, inner_schema, GetOutputSchema()));
     }
     outer_pos_++;
     matches_.clear();
-    
+
     match_pos_ = 0;
     probed_ = false;
     matched_ = false;
   }
-  
+
   rid_batch->resize(tuple_batch->size());
   return !tuple_batch->empty();
 }

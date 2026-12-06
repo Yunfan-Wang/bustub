@@ -21,8 +21,8 @@ namespace bustub {
 
 namespace {
 
-auto JoinKey(const std::vector<AbstractExpressionRef> &exprs, const Tuple &tuple,
-             const Schema &schema) -> AggregateKey {
+auto JoinKey(const std::vector<AbstractExpressionRef> &exprs, const Tuple &tuple, const Schema &schema)
+    -> AggregateKey {
   AggregateKey key;
   for (const auto &expr : exprs) {
     key.group_bys_.push_back(expr->Evaluate(&tuple, schema));
@@ -30,7 +30,7 @@ auto JoinKey(const std::vector<AbstractExpressionRef> &exprs, const Tuple &tuple
   return key;
 }
 
-}
+}  // namespace
 
 /**
  * Construct a new HashJoinExecutor instance.
@@ -50,7 +50,7 @@ HashJoinExecutor::HashJoinExecutor(ExecutorContext *exec_ctx, const HashJoinPlan
 }
 
 // destruction also needed
-HashJoinExecutor::~HashJoinExecutor() {ClearPages();}
+HashJoinExecutor::~HashJoinExecutor() { ClearPages(); }
 
 void HashJoinExecutor::ClearPages() {
   auto *bpm = exec_ctx_->GetBufferPoolManager();
@@ -69,40 +69,38 @@ void HashJoinExecutor::PartitionInput(AbstractExecutor *child, const std::vector
   auto *bpm = exec_ctx_->GetBufferPoolManager();
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
-  
+
   while (child->Next(&tuples, &rids, BUSTUB_BATCH_SIZE)) {
-    
     for (const auto &tuple : tuples) {
-      
       auto key = JoinKey(keys, tuple, child->GetOutputSchema());
       bool has_null = false;
-      
+
       for (const auto &value : key.group_bys_) {
         if (value.IsNull()) {
           has_null = true;
           break;
         }
       }
-      
+
       if (has_null && !keep_nulls) {
         continue;
       }
-      
+
       size_t bucket = std::hash<AggregateKey>{}(key) % PARTITIONS;
       auto &pages = (*partitions)[bucket];
-      
+
       if (!pages.empty()) {
         auto guard = bpm->WritePage(pages.back());
         if (guard.AsMut<IntermediateResultPage>()->Append(tuple)) {
           continue;
         }
       }
-      
+
       pages.push_back(bpm->NewPage());
-      
+
       auto guard = bpm->WritePage(pages.back());
       auto *page = guard.AsMut<IntermediateResultPage>();
-      
+
       page->Init();
       page->Append(tuple);
     }
@@ -111,27 +109,24 @@ void HashJoinExecutor::PartitionInput(AbstractExecutor *child, const std::vector
 
 /** Initialize the join */
 void HashJoinExecutor::Init() {
-  
   ClearPages();
   left_->Init();
   right_->Init();
-  
+
   bool left_join = plan_->GetJoinType() == JoinType::LEFT;
   PartitionInput(left_.get(), plan_->LeftJoinKeyExpressions(), left_join, &left_pages_);
   PartitionInput(right_.get(), plan_->RightJoinKeyExpressions(), false, &right_pages_);
-  
+
   left_rows_.clear();
   matched_.clear();
   build_.clear();
-  
-  
+
   matches_ = nullptr;
   partition_ = left_page_ = right_page_ = right_slot_ = left_row_ = match_row_ = 0;
   emit_unmatched_ = false;
 }
 
 auto HashJoinExecutor::LoadLeftPage() -> bool {
-  
   while (partition_ < PARTITIONS) {
     bool has_left = left_page_ < left_pages_[partition_].size();
     bool has_right = !right_pages_[partition_].empty();
@@ -160,26 +155,25 @@ auto HashJoinExecutor::BuildChunk() -> bool {
   build_.clear();
   size_t bytes = 0;
   const auto &pages = right_pages_[partition_];
-  
+
   while (right_page_ < pages.size()) {
-    
     auto guard = exec_ctx_->GetBufferPoolManager()->ReadPage(pages[right_page_]);
     const auto *page = guard.As<IntermediateResultPage>();
-    
+
     while (right_slot_ < page->Size()) {
       auto tuple = page->GetTuple(right_slot_);
       const auto length = tuple.GetLength();
       if (bytes > 0 && bytes + length > BUILD_BYTES) {
         return true;
       }
-      
+
       auto key = JoinKey(plan_->RightJoinKeyExpressions(), tuple, right_->GetOutputSchema());
       build_[std::move(key)].push_back(std::move(tuple));
-      
+
       bytes += length;
       right_slot_++;
     }
-    
+
     right_page_++;
     right_slot_ = 0;
   }
@@ -197,10 +191,10 @@ auto HashJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector
                             size_t batch_size) -> bool {
   tuple_batch->clear();
   rid_batch->clear();
-  
+
   const auto &left_schema = left_->GetOutputSchema();
   const auto &right_schema = right_->GetOutputSchema();
-  
+
   while (tuple_batch->size() < batch_size) {
     if (left_rows_.empty()) {
       if (!LoadLeftPage()) {
@@ -209,14 +203,14 @@ auto HashJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector
       left_row_ = left_rows_.size();
       emit_unmatched_ = false;
     }
-    
+
     if (left_row_ == left_rows_.size()) {
       if (emit_unmatched_) {
         left_rows_.clear();
         continue;
       }
       left_row_ = 0;
-      
+
       if (!BuildChunk()) {
         if (plan_->GetJoinType() == JoinType::INNER) {
           left_rows_.clear();
@@ -225,17 +219,17 @@ auto HashJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector
         emit_unmatched_ = true;
       }
     }
-    
+
     const auto &left = left_rows_[left_row_];
     if (emit_unmatched_) {
       if (!matched_[left_row_]) {
         tuple_batch->push_back(JoinTuple(left, left_schema, nullptr, right_schema, GetOutputSchema()));
       }
-      
+
       left_row_++;
       continue;
     }
-    
+
     if (matches_ == nullptr) {
       auto key = JoinKey(plan_->LeftJoinKeyExpressions(), left, left_schema);
       auto it = build_.find(key);
@@ -247,18 +241,18 @@ auto HashJoinExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector
       match_row_ = 0;
       matched_[left_row_] = true;
     }
-    
+
     while (match_row_ < matches_->size() && tuple_batch->size() < batch_size) {
       const auto &right = (*matches_)[match_row_++];
       tuple_batch->push_back(JoinTuple(left, left_schema, &right, right_schema, GetOutputSchema()));
     }
-    
+
     if (match_row_ == matches_->size()) {
       matches_ = nullptr;
       left_row_++;
     }
   }
-  
+
   rid_batch->resize(tuple_batch->size());
   return !tuple_batch->empty();
 }

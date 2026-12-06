@@ -41,7 +41,7 @@ class SeqScanExecutor : public AbstractExecutor {
  private:
   /** The sequential scan plan node to be executed */
   const SeqScanPlanNode *plan_;
-  //added eitrtor
+  // added eitrtor
   std::optional<TableIterator> iterator_;
 };
 }  // namespace bustub

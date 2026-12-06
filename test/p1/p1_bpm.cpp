@@ -22,7 +22,7 @@ TEST(P1Bpm, evict20) {
     auto guard = bpm->WritePage(id);
     std::memset(guard.GetDataMut(), i + 1, BUSTUB_PAGE_SIZE);
   }
-  
+
   for (int i = 19; i >= 0; --i) {
     auto guard = bpm->ReadPage(ids[i]);
     for (size_t b = 0; b < BUSTUB_PAGE_SIZE; ++b) {
@@ -31,4 +31,4 @@ TEST(P1Bpm, evict20) {
   }
 }
 
-}
+}  // namespace bustub

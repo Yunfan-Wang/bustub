@@ -11,17 +11,14 @@
 
 namespace bustub {
 
-
 TEST(P2Concurrent, dup4) {
-
   Schema schema({Column("a", TypeId::BIGINT)});
   GenericComparator<8> comparator(&schema);
   auto disk_manager = std::make_shared<DiskManagerUnlimitedMemory>();
   auto bpm = std::make_shared<BufferPoolManager>(32, disk_manager.get());
   BPlusTree<GenericKey<8>, RID, GenericComparator<8>> tree("test", bpm->NewPage(), bpm.get(), comparator, 4, 3);
   std::promise<void> start;
-  
-  
+
   auto begin = start.get_future().share();
   std::atomic<int> inserted{0};
   std::vector<std::thread> threads;
@@ -37,7 +34,7 @@ TEST(P2Concurrent, dup4) {
       }
     });
   }
-  
+
   start.set_value();
   for (auto &thread : threads) {
     thread.join();
@@ -109,4 +106,4 @@ TEST(P2Concurrent, mix4) {
   EXPECT_TRUE(iterator.IsEnd());
 }
 
-}
+}  // namespace bustub

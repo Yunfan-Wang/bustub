@@ -16,9 +16,9 @@ TEST(HashJoinLocalTest, skew) {
   }
   ASSERT_TRUE(db.ExecuteSql(sql, writer));
   ASSERT_TRUE(db.ExecuteSql("select count(*), count(b) from l left join r on a = b", writer));
- 
+
   const std::vector<std::vector<std::string>> expected{{"402", "400"}};
   EXPECT_EQ(expected, writer.values_);
 }
 
-}
+}  // namespace bustub

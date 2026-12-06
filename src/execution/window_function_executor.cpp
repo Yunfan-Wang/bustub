@@ -19,8 +19,8 @@
 #include "execution/plans/aggregation_plan.h"
 #include "execution/plans/window_plan.h"
 
-#include "type/value_factory.h"
 #include "storage/table/tuple.h"
+#include "type/value_factory.h"
 
 namespace bustub {
 
@@ -64,6 +64,8 @@ void WindowFunctionExecutor::Init() {
     const auto &window = it->second;
     TupleComparator cmp(window.order_by_);
     std::vector<SortEntry> entries;
+    entries.reserve(input.size());
+
     for (const auto &tuple : input) {
       entries.emplace_back(GenerateSortKey(tuple, window.order_by_, schema), Tuple{});
     }

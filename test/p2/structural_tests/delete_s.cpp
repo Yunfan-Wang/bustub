@@ -22,4 +22,3 @@ int main() {
   leaf->DeleteAt(0);
   std::cout << "size after del rem entries: " << leaf->GetSize() << '\n';
 }
- 

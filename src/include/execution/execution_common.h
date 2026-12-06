@@ -43,7 +43,7 @@ class TupleComparator {
 auto GenerateSortKey(const Tuple &tuple, const std::vector<OrderBy> &order_bys, const Schema &schema) -> SortKey;
 
 auto JoinTuple(const Tuple &left, const Schema &left_schema, const Tuple *right, const Schema &right_schema,
-                      const Schema &output_schema) -> Tuple;
+               const Schema &output_schema) -> Tuple;
 
 /**
  * Above are all you need for P3.

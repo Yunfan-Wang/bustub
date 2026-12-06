@@ -16,13 +16,13 @@ TEST(P2Iterator, lb) {
   auto bpm = std::make_shared<BufferPoolManager>(32, disk_manager.get());
   BPlusTree<GenericKey<8>, RID, GenericComparator<8>, 0> tree("test", bpm->NewPage(), bpm.get(), comparator, 3, 3);
   GenericKey<8> key;
-  
+
   EXPECT_TRUE(tree.Begin().IsEnd());
   for (int number = 0; number <= 100; number += 10) {
     key.SetFromInteger(number);
     ASSERT_TRUE(tree.Insert(key, RID(0, number)));
   }
-  
+
   for (int query = -1; query <= 101; ++query) {
     key.SetFromInteger(query);
     auto iterator = tree.Begin(key);
@@ -42,4 +42,4 @@ TEST(P2Iterator, lb) {
   }
 }
 
-}
+}  // namespace bustub

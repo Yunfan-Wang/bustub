@@ -28,11 +28,10 @@ namespace bustub {
  */
 DeleteExecutor::DeleteExecutor(ExecutorContext *exec_ctx, const DeletePlanNode *plan,
                                std::unique_ptr<AbstractExecutor> &&child_executor)
-    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {
-}
+    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {}
 
 /** Initialize the delete */
-void DeleteExecutor::Init() { 
+void DeleteExecutor::Init() {
   child_executor_->Init();
   finished_ = false;
 }
@@ -50,7 +49,7 @@ void DeleteExecutor::Init() {
 auto DeleteExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                           size_t batch_size) -> bool {
   tuple_batch->clear();
-  
+
   rid_batch->clear();
   if (finished_ || batch_size == 0) {
     return false;
@@ -60,7 +59,7 @@ auto DeleteExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
   auto table = catalog->GetTable(plan_->GetTableOid());
   auto indexes = catalog->GetTableIndexes(table->name_);
   auto txn = exec_ctx_->GetTransaction();
-  
+
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
   int32_t affected = 0;
@@ -75,7 +74,6 @@ auto DeleteExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
       table->table_->UpdateTupleMeta({meta.ts_, true}, rid);
       for (const auto &index : indexes) {
-
         auto k = tuple.KeyFromTuple(table->schema_, index->key_schema_, index->index_->GetKeyAttrs());
         index->index_->DeleteEntry(k, rid, txn);
       }
