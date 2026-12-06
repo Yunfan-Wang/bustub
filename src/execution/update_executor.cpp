@@ -14,6 +14,11 @@
 #include "common/macros.h"
 
 #include "execution/executors/update_executor.h"
+#include <utility>
+
+#include "concurrency/transaction_manager.h"
+#include "execution/execution_common.h"
+
 #include "type/value_factory.h"
 
 namespace bustub {
@@ -46,7 +51,7 @@ void UpdateExecutor::Init() {
  */
 auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                           size_t batch_size) -> bool {
-  tuple_batch->clear();
+    tuple_batch->clear();
   rid_batch->clear();
   if (finished_ || batch_size == 0) {
     return false;
@@ -54,40 +59,25 @@ auto UpdateExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
   auto catalog = exec_ctx_->GetCatalog();
   auto table = catalog->GetTable(plan_->GetTableOid());
-  auto indexes = catalog->GetTableIndexes(table->name_);
   auto txn = exec_ctx_->GetTransaction();
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
   int32_t affected = 0;
 
+  std::vector<std::pair<RID, Tuple>> pending;
   while (child_executor_->Next(&tuples, &rids, batch_size)) {
-    for (const auto &rid : rids) {
-      auto [meta, tuple] = table->table_->GetTuple(rid);
-      if (meta.is_deleted_) {
-        continue;
-      }
-
-      std::vector<Value> values;
-      values.reserve(plan_->target_expressions_.size());
-      for (const auto &expr : plan_->target_expressions_) {
-        values.push_back(expr->Evaluate(&tuple, table->schema_));
-      }
-      Tuple replacement(values, &table->schema_);
-      table->table_->UpdateTupleMeta({meta.ts_, true}, rid);
-      auto nrid = table->table_->InsertTuple({0, false}, replacement, exec_ctx_->GetLockManager(), txn, table->oid_);
-      if (!nrid.has_value()) {
-        table->table_->UpdateTupleMeta(meta, rid);
-        continue;
-      }
-
-      for (const auto &index : indexes) {
-        const auto &attrs = index->index_->GetKeyAttrs();
-        auto okey = tuple.KeyFromTuple(table->schema_, index->key_schema_, attrs);
-        auto nkey = replacement.KeyFromTuple(table->schema_, index->key_schema_, attrs);
-
-        index->index_->DeleteEntry(okey, rid, txn);
-        index->index_->InsertEntry(nkey, *nrid, txn);
-      }
+    for (size_t i = 0; i < tuples.size(); i++) {
+      pending.emplace_back(rids[i], std::move(tuples[i]));
+    }
+  }
+  for (const auto &[rid, tuple] : pending) {
+    std::vector<Value> values;
+    values.reserve(plan_->target_expressions_.size());
+    for (const auto &expr : plan_->target_expressions_) {
+      values.push_back(expr->Evaluate(&tuple, table->schema_));
+    }
+    Tuple replacement(values, &table->schema_);
+    if (ModifyTuple(exec_ctx_->GetTransactionManager(), table.get(), txn, rid, &replacement)) {
       affected++;
     }
   }

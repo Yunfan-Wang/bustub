@@ -64,7 +64,8 @@ auto InsertExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
   while (child_executor_->Next(&tuples, &rids, batch_size)) {
     for (const auto &tuple : tuples) {
-      auto rid = table->table_->InsertTuple({0, false}, tuple, exec_ctx_->GetLockManager(), txn, table->oid_);
+      auto rid = table->table_->InsertTuple({txn->GetTransactionTempTs(), false}, tuple, exec_ctx_->GetLockManager(), txn, table->oid_);
+      
       if (!rid.has_value()) {
         continue;
       }
@@ -73,6 +74,7 @@ auto InsertExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
         auto key = tuple.KeyFromTuple(table->schema_, index->key_schema_, index->index_->GetKeyAttrs());
         index->index_->InsertEntry(key, *rid, txn);
       }
+      txn->AppendWriteSet(table->oid_, *rid);
       inserted++;
     }
   }

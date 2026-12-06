@@ -18,6 +18,9 @@
 #include <utility>
 #include "type/value_factory.h"
 
+#include "concurrency/transaction_manager.h"
+#include "execution/execution_common.h"
+
 namespace bustub {
 
 /**
@@ -49,7 +52,6 @@ void DeleteExecutor::Init() {
 auto DeleteExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                           size_t batch_size) -> bool {
   tuple_batch->clear();
-
   rid_batch->clear();
   if (finished_ || batch_size == 0) {
     return false;
@@ -57,27 +59,16 @@ auto DeleteExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<b
 
   auto catalog = exec_ctx_->GetCatalog();
   auto table = catalog->GetTable(plan_->GetTableOid());
-  auto indexes = catalog->GetTableIndexes(table->name_);
   auto txn = exec_ctx_->GetTransaction();
-
   std::vector<Tuple> tuples;
   std::vector<RID> rids;
   int32_t affected = 0;
 
   while (child_executor_->Next(&tuples, &rids, batch_size)) {
-    // this section to be tested for performance later.
     for (const auto &rid : rids) {
-      auto [meta, tuple] = table->table_->GetTuple(rid);
-      if (meta.is_deleted_) {
-        continue;
+      if (ModifyTuple(exec_ctx_->GetTransactionManager(), table.get(), txn, rid, nullptr)) {
+        affected++;
       }
-
-      table->table_->UpdateTupleMeta({meta.ts_, true}, rid);
-      for (const auto &index : indexes) {
-        auto k = tuple.KeyFromTuple(table->schema_, index->key_schema_, index->index_->GetKeyAttrs());
-        index->index_->DeleteEntry(k, rid, txn);
-      }
-      affected++;
     }
   }
 

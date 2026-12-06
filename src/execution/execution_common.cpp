@@ -246,15 +246,59 @@ auto GenerateUpdatedUndoLog(const Schema *schema, const Tuple *base_tuple, const
   return updated;
 }
 
+auto ModifyTuple(TransactionManager *txn_mgr, TableInfo *table, Transaction *txn, RID rid, const Tuple *target)
+    -> bool {
+ 
+  auto guard = table->table_->AcquireTablePageWriteLock(rid);
+  auto *page = guard.AsMut<TablePage>();
+  auto [meta, tuple] = table->table_->GetTupleWithLockAcquired(rid, page);
+  
+  if (meta.ts_ != txn->GetTransactionTempTs() && meta.ts_ > txn->GetReadTs()) {
+    txn->SetTainted();
+    throw ExecutionException("write conflict");
+  }
+  if (meta.is_deleted_) {
+    return false;
+  }
+
+  auto link = txn_mgr->GetUndoLink(rid);
+  if (meta.ts_ == txn->GetTransactionTempTs()) {
+    if (link.has_value() && link->prev_txn_ == txn->GetTransactionId()) {
+      auto log = txn->GetUndoLog(link->prev_log_idx_);
+      
+      txn->ModifyUndoLog(link->prev_log_idx_, GenerateUpdatedUndoLog(&table->schema_, &tuple, target, log));
+    }
+  } else {
+    auto log = GenerateNewUndoLog(&table->schema_, &tuple, target, meta.ts_, link.value_or(UndoLink{}));
+    
+    link = txn->AppendUndoLog(std::move(log));
+    txn_mgr->UpdateUndoLink(rid, link);
+  }
+  table->table_->UpdateTupleInPlaceWithLockAcquired({txn->GetTransactionTempTs(), target == nullptr}, target == nullptr ? tuple : *target, rid, page);
+  txn->AppendWriteSet(table->oid_, rid);
+  return true;
+}
+
 void TxnMgrDbg(const std::string &info, TransactionManager *txn_mgr, const TableInfo *table_info,
                TableHeap *table_heap) {
   // always use stderr for printing logs...
-  fmt::println(stderr, "debug_hook: {}", info);
-
-  fmt::println(
-      stderr,
-      "You see this line of text because you have not implemented `TxnMgrDbg`. You should do this once you have "
-      "finished task 2. Implementing this helper function will save you a lot of time for debugging in later tasks.");
+  
+  fmt::println(stderr, "{}", info);
+  for (auto it = table_heap->MakeIterator(); !it.IsEnd(); ++it) {
+    auto rid = it.GetRID();
+    auto [meta, tuple, link] = GetTupleAndUndoLink(txn_mgr, table_heap, rid);
+    fmt::println(stderr, "{} ts={} deleted={} {}", rid.ToString(), meta.ts_, meta.is_deleted_,
+                 tuple.ToString(&table_info->schema_));
+    while (link.has_value() && link->IsValid()) {
+      auto log = txn_mgr->GetUndoLogOptional(*link);
+      if (!log.has_value()) {
+        break;
+      }
+      fmt::println(stderr, "  txn={} log={} ts={} deleted={}", link->prev_txn_, link->prev_log_idx_, log->ts_,
+                   log->is_deleted_);
+      link = log->prev_version_;
+    }
+  }
 
   // We recommend implementing this function as traversing the table heap and print the version chain. An example output
   // of our reference solution:
